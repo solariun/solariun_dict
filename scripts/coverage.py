@@ -4,6 +4,7 @@ import json
 import os
 import re
 import sys
+import unicodedata
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.environ.get("SOLARIUN_DATA", os.path.join(ROOT, "data"))
 WORK = os.environ.get("SOLARIUN_WORK", os.path.join(ROOT, "work"))
@@ -15,7 +16,11 @@ BOOKS = os.path.join(DATA, "books")
 TOP_N = [10000, 30000, 50000, 100000]
 
 labels = json.load(open(f"{WORK}/labels.json"))
-keys = {re.sub(r"['’]", "", k.lower()) for k in labels}
+def fold(s):
+    return "".join(c for c in unicodedata.normalize("NFD", s) if not unicodedata.combining(c))
+
+
+keys = {fold(re.sub(r"['’]", "", k.lower())) for k in labels}
 
 TOKEN_RE = re.compile(r"[A-Za-z]+(?:['’][A-Za-z]+)*(?:-[A-Za-z]+)*")
 NAMES = BOOKS
@@ -25,7 +30,7 @@ def covered(tok):
     t = tok.lower().replace("’", "'")
     if t.endswith("'s"):
         t = t[:-2]
-    t2 = t.replace("'", "")
+    t2 = fold(t.replace("'", ""))
     if t2 in keys:
         return True
     if "-" in t2 and all(p in keys for p in t2.split("-") if p):
@@ -76,6 +81,19 @@ for n in TOP_N:
     miss = [w for w in words if not covered(w)]
     report["freq"][f"top{n}"] = {"words": len(words), "coverage": round(100 * (1 - len(miss) / len(words)), 2),
                                  "missing_sample": miss[:60]}
+CHECKLIST_WORD_RE = re.compile(r"[A-Za-z][A-Za-z'’.\-]*(?: [A-Za-z][A-Za-z'’.\-]*)*")
+report["checklists"] = {}
+for path in sorted(glob.glob(f"{WORK}/checklists/*.txt")):
+    name = os.path.basename(path)[:-4]
+    if name.startswith("missing_"):
+        continue
+    words = [w for w in open(path, encoding="utf-8").read().split("\n") if CHECKLIST_WORD_RE.fullmatch(w)]
+    miss = sorted(w for w in words if fold(re.sub(r"['’]", "", w.lower())) not in keys)
+    report["checklists"][name] = {"headwords": len(words), "coverage": round(100 * (1 - len(miss) / max(len(words), 1)), 2),
+                                  "missing": len(miss), "missing_sample": miss[:60]}
+    with open(f"{WORK}/checklists/missing_{name}.txt", "w", encoding="utf-8") as f:
+        f.write("\n".join(miss) + "\n")
+    print(name, len(words), report["checklists"][name]["coverage"], miss[:30])
 report["book_missing_top"] = all_missing.most_common(150)
 json.dump(report, open(f"{WORK}/coverage.json", "w"), indent=1)
 for k, v in report["books"].items():

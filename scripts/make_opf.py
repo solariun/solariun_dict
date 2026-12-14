@@ -6,7 +6,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.environ.get("SOLARIUN_DATA", os.path.join(ROOT, "data"))
 WORK = os.environ.get("SOLARIUN_WORK", os.path.join(ROOT, "work"))
 BUILD = os.environ.get("SOLARIUN_BUILD", os.path.join(ROOT, "build"))
-TITLE = "Solariun Dictionary (English → Português BR)"
+VERSION = "2.0"
+TITLE = f"Solariun Dictionary v{VERSION} (English → Português BR)"
 UID = "solariun-dictionary-en-ptbr-2026"
 DATE = "2026-12-14"
 
@@ -20,7 +21,7 @@ xmlns:mbp="https://kindlegen.s3.amazonaws.com/AmazonKindlePublishingGuidelines.p
 <title>Solariun Dictionary</title></head>
 <body>
 <h1>Solariun Dictionary</h1>
-<p><i>English → Português (Brasil)</i></p>
+<p><i>English → Português (Brasil)</i> · versão {VERSION}</p>
 <p>{stats['entries']:,} verbetes · {stats['inflections']:,} formas flexionadas indexadas.</p>
 <p>Cada verbete traz: pronúncia americana e britânica (IPA), como um falante de português deve
 pronunciar (<b>Fale:</b>), traduções rápidas (<b>PT:</b>), todos os sentidos do WordNet com a
@@ -77,7 +78,8 @@ Palavras de uma sílaba ficam em minúsculas: <b>think</b>, <b>chiip</b> (sheep)
 • WikDict en-pt — CC BY-SA<br/>
 • CMU Pronouncing Dictionary — BSD<br/>
 • wordfreq (Robyn Speer) — dados de frequência<br/>
-Este dicionário é obra derivada e é distribuído sob CC BY-SA 4.0. Montado em {DATE}.</p>
+• Verbetes escritos para este dicionário (palavras ausentes de todas as fontes abertas) — CC BY-SA 4.0<br/>
+Este dicionário é obra derivada e é distribuído sob CC BY-SA 4.0. Versão {VERSION}, montada em {DATE}.</p>
 <mbp:pagebreak/>
 </body></html>
 """
@@ -112,7 +114,7 @@ opf = f"""<?xml version="1.0" encoding="utf-8"?>
 <dc:Publisher>Solariun</dc:Publisher>
 <dc:Date>{DATE}</dc:Date>
 <dc:Subject>Dictionaries</dc:Subject>
-<dc:Description>English to Brazilian Portuguese dictionary with IPA and Portuguese-speaker pronunciation.</dc:Description>
+<dc:Description>English to Brazilian Portuguese dictionary with IPA and Portuguese-speaker pronunciation, version {VERSION}.</dc:Description>
 </dc-metadata>
 <x-metadata>
 <DictionaryInLanguage>en</DictionaryInLanguage>

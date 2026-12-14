@@ -30,6 +30,7 @@ WIKDICT_DB = f"{DATA}/wikdict/en-pt.sqlite3"
 PTWIKT = f"{DATA}/ptwikt/pt.jsonl.gz"
 KAIKKI = f"{WORK}/kaikki_en.jsonl.gz"
 MT_CACHE = f"{WORK}/mt_cache.jsonl"
+HAND_ENTRIES = os.path.join(ROOT, "entries", "hand_entries.jsonl")
 SAMPLE_WORDS = ["water", "run", "the", "thou", "set", "may", "polish", "don't", "saw", "colour", "computer", "go"]
 
 ENTRIES_PER_FILE = 2500
@@ -40,7 +41,6 @@ MAX_OTHER_TR_GROUPS = 12
 MAX_KAIKKI_SENSES_PER_POS = 14
 MAX_PTWIKT_GLOSSES = 5
 MAX_INFLECTIONS = 80
-NAME_MIN_ZIPF = 2.0
 MATCH_MIN_SCORE = 0.34
 MAX_TR_WORDS = 4
 MINOR_WN_SENSES = 2
@@ -49,9 +49,7 @@ MAX_PT_DEF_CHARS = 220
 
 CLOSED_POS = {"pron", "prep", "conj", "det", "article", "particle", "intj",
               "num", "contraction", "postp"}
-SKIP_POS = {"prefix", "suffix", "infix", "interfix", "circumfix", "phrase",
-            "proverb", "prep_phrase", "adv_phrase", "character", "symbol"}
-PHRASE_POS = {"phrase", "prep_phrase", "adv_phrase"}
+SKIP_POS = {"character", "symbol"}
 GEN_SCORE_PENALTY = 20.0
 MWE_SCORE_PENALTY = 30.0
 ARCHAIC_CONTRACTIONS = [
@@ -101,6 +99,8 @@ POS_PT = {
     "intj": "interjeição", "num": "numeral", "contraction": "contração",
     "postp": "posposição", "name": "nome próprio",
     "phrase": "expressão", "prep_phrase": "expressão", "adv_phrase": "expressão",
+    "proverb": "provérbio", "prefix": "prefixo", "suffix": "sufixo", "infix": "infixo",
+    "interfix": "interfixo", "circumfix": "circunfixo", "abbr": "abreviação",
 }
 POS_ABBR = {
     "substantivo": "s.", "verbo": "v.", "adjetivo": "adj.", "advérbio": "adv.",
@@ -108,6 +108,8 @@ POS_ABBR = {
     "determinante": "det.", "artigo": "art.", "partícula": "part.",
     "interjeição": "interj.", "numeral": "num.", "contração": "contr.",
     "posposição": "posp.", "nome próprio": "n.próp.", "expressão": "expr.",
+    "provérbio": "prov.", "prefixo": "pref.", "sufixo": "suf.", "infixo": "inf.",
+    "interfixo": "interf.", "circunfixo": "circunf.", "abreviação": "abrev.",
 }
 TAG_PT = {
     "archaic": "arcaico", "obsolete": "obsoleto", "slang": "gíria",
@@ -121,6 +123,9 @@ TAG_PT = {
     "dialectal": "dialetal", "Scotland": "Escócia", "Ireland": "Irlanda",
     "Canada": "Canadá", "Australia": "Austrália", "nautical": "náutico",
     "law": "jurídico", "military": "militar",
+    "India": "Índia", "South Africa": "África do Sul", "New Zealand": "Nova Zelândia",
+    "Philippines": "Filipinas", "Caribbean": "Caribe", "technical": "técnico",
+    "trademark": "marca registrada",
 }
 UPOS = {"n": "NOUN", "v": "VERB", "a": "ADJ", "r": "ADV",
         "noun": "NOUN", "verb": "VERB", "adj": "ADJ", "adv": "ADV"}
@@ -251,7 +256,7 @@ def zipf(fd, w):
     return math.log10(f * 1e9)
 
 
-def load_kaikki(oewn_lower, fd):
+def load_kaikki():
     by_word = collections.defaultdict(list)
     form_targets = collections.defaultdict(set)
     with gzip.open(KAIKKI, "rt", encoding="utf-8") as f:
@@ -264,17 +269,7 @@ def load_kaikki(oewn_lower, fd):
                 for t in d.get("of", []) + d.get("alt", []):
                     if t != w:
                         form_targets[w].add(t)
-            keep = False
-            if w.lower() in oewn_lower:
-                keep = True
-            elif pos in CLOSED_POS:
-                keep = True
-            elif single and (pos not in SKIP_POS or pos in PHRASE_POS):
-                z = zipf(fd, w)
-                if pos == "name":
-                    keep = z >= NAME_MIN_ZIPF
-                else:
-                    keep = z > 0
+            keep = pos not in SKIP_POS
             if keep and (d.get("s") or d.get("tr") or d.get("us") or d.get("uk")):
                 by_word[w].append(d)
             elif keep and d.get("f"):
@@ -462,7 +457,6 @@ class Builder:
         self.lemma_entries = collections.defaultdict(list)
         for e in self.oewn_entries:
             self.lemma_entries[e["lemma"]].append(e)
-        oewn_lower = {k.lower() for k in self.lemma_entries}
         print("OEWN lemmas", len(self.lemma_entries), "synsets", len(self.synsets), flush=True)
         print("loading PT wordnets", flush=True)
         own_l, own_d = load_pt_wordnet(OWN_PT_XML)
@@ -480,7 +474,7 @@ class Builder:
         print("wikdict", len(self.wikdict), "ptwikt", len(self.ptwikt), flush=True)
         self.fd = load_freq()
         print("loading kaikki", flush=True)
-        self.kaikki, self.form_targets = load_kaikki(oewn_lower, self.fd)
+        self.kaikki, self.form_targets = load_kaikki()
         print("kaikki words kept", len(self.kaikki), flush=True)
         self.stats = collections.Counter()
 
@@ -598,7 +592,7 @@ class Builder:
         kaikki_by_pos = collections.OrderedDict()
         for d in kentries:
             kp = d["pos"]
-            if kp in SKIP_POS and not (kp in PHRASE_POS and " " not in word):
+            if kp in SKIP_POS:
                 continue
             if KAIKKI_TO_WN.get(kp) in wn_pos:
                 continue
@@ -811,7 +805,7 @@ class Builder:
         print("mt cache", len(self.mt), flush=True)
         self.reverse_forms = collections.defaultdict(set)
         for form, targets in self.form_targets.items():
-            if zipf(self.fd, form) <= 0 or form in self.headword_set:
+            if form in self.headword_set:
                 continue
             for t in targets:
                 if t in self.headword_set:
@@ -863,6 +857,7 @@ class Builder:
                 print(i, key, dict(self.stats), flush=True)
 
         self.add_synthetic(built)
+        self.add_hand_entries(built, cand)
         self.generate_forms(built, entry_infl, cand)
         built = dict(sorted(built.items()))
 
@@ -927,6 +922,41 @@ class Builder:
                 "other_tr": [], "ptw": [], "also_of": [],
             }]
             self.stats["synthetic_added"] += 1
+
+    def add_hand_entries(self, built, cand):
+        if not os.path.exists(HAND_ENTRIES):
+            return
+        keys = {norm_key(k) for k in built}
+        with open(HAND_ENTRIES, encoding="utf-8") as f:
+            for line in f:
+                d = json.loads(line)
+                w = d["w"]
+                key = w.lower()
+                if norm_key(w) in keys:
+                    self.stats["hand_skipped_exists"] += 1
+                    continue
+                keys.add(norm_key(w))
+                tags = [TAG_PT.get(t, t) for t in d.get("tags", [])]
+                senses = [{"gloss": s["g"], "tokens": set(), "pt": s.get("pt", [])[:MAX_PT_PER_SENSE],
+                           "pt_def": s.get("pt_def"), "ex": s.get("e"), "syn": [], "tags": tags}
+                          for s in d["senses"]]
+                us, uk = d.get("us"), d.get("uk")
+                if not (us or uk):
+                    us = g2p_ipa(w)
+                built[key] = [{
+                    "word": w, "us": us, "uk": uk,
+                    "respell": ptbr_pron.respell_ipa(us or uk) if (us or uk) else "",
+                    "quick": dedupe([p for s in senses for p in s["pt"]], MAX_QUICK_PT),
+                    "sections": [(POS_PT.get(d["pos"], d["pos"]), d["pos"], senses)],
+                    "other_tr": [], "ptw": [], "also_of": [],
+                }]
+                up = UPOS.get(d["pos"])
+                if up and re.fullmatch(r"[a-z]+(?:-[a-z]+)*", w):
+                    for fs in (getAllInflections(w, upos=up) or getAllInflectionsOOV(w, upos=up)).values():
+                        for form in fs:
+                            if form != w and key not in cand[form]:
+                                cand[form][key] = 0.0
+                self.stats["hand_added"] += 1
 
     def generate_forms(self, built, entry_infl, cand):
         taken = {norm_key(k) for k in built} | {norm_key(f) for f in cand}

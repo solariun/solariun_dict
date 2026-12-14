@@ -84,7 +84,7 @@ def centered(text, y, size, face="Crimson Text", slant=cairo.FONT_SLANT_NORMAL,
 
 
 centered("SOLARIUN", 1660, 200, weight=cairo.FONT_WEIGHT_BOLD, rgba=(*PALE, 1.0), spacing=26)
-centered("DICTIONARY", 1800, 84, rgba=(*GOLD, 1.0), spacing=40)
+centered("DICTIONARY  v2", 1800, 84, rgba=(*GOLD, 1.0), spacing=40)
 
 cr.set_source_rgba(*GOLD, 0.7)
 cr.set_line_width(3)

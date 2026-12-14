@@ -1,3 +1,4 @@
+import html
 import json
 import random
 import re
@@ -18,7 +19,9 @@ SEED = 7
 TRICKY = ["went", "Running", "May", "saw", "ate", "children", "mice", "hath", "thee",
           "'Twas", "o'er", "touch'd", "know'st", "goin'", "somethin'", "versa", "facto",
           "don't", "people's", "Polish", "lying", "better", "best", "worse", "geese",
-          "colour", "analyses", "fyi", "wouldst", "whom", "The", "If", "Lead", "tears"]
+          "colour", "analyses", "fyi", "wouldst", "whom", "The", "If", "Lead", "tears",
+          "entoptic", "scotoma", "scotomata", "phosphene", "drookit", "crowd-surfed",
+          "Beyonce", "apple"]
 
 labels = json.load(open(os.path.join(WORK, "labels.json")))
 norm = {}
@@ -51,7 +54,7 @@ for w in sample:
         continue
     pos = int(m.group(1))
     hm = HEAD_RE.search(txt, pos, pos + 400)
-    got = hm.group(1).decode("utf-8", "replace") if hm else "?"
+    got = html.unescape(hm.group(1).decode("utf-8", "replace")).strip() if hm else "?"
     if expected and got not in expected and got.lower() not in {e.lower() for e in expected}:
         wrong += 1
         problems.append((w, got, sorted(expected)[:3]))

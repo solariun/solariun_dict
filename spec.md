@@ -1,4 +1,4 @@
-# Solariun Dictionary — spec
+# Solariun Dictionary — spec (v2.0)
 
 English → Brazilian Portuguese Kindle dictionary for a Portuguese speaker reading
 English books.
@@ -28,6 +28,8 @@ English books.
 | CMUdict (pip `cmudict`) | latest | IPA fallback |
 | wordfreq | 3.x | which non-WordNet words are actually used in text |
 | lemminflect | latest | regular inflections fallback |
+| Hand-written entries | `entries/hand_entries.jsonl` | NOAD words absent from every open source |
+| NOAD + OAWT headword lists (macOS) | local | word lists for coverage only, never shipped |
 
 ## Entry layout
 
@@ -92,9 +94,11 @@ final "i", no initial "i" before s, t/d never "tchi/dji", final l never "u").
 
 ## Coverage rules
 
-- Headword set: every OEWN lemma; plus every Wiktionary English word with
-  `wordfreq` zipf > 0 (proper names only if zipf ≥ 3.0); plus all Wiktionary
-  closed-class POS (pron, prep, conj, det, article, particle, intj, num, contraction).
+- Headword set: every OEWN lemma, plus **every Wiktionary English entry that has a
+  sense of its own**, whatever its frequency, length or POS: single words, multi-word
+  expressions, phrases and proverbs, prefixes and suffixes, abbreviations and proper
+  names. Only POS `character` and `symbol` are skipped (`SKIP_POS`). Entries that are
+  only form-of / alt-of become inflections (see below).
 - For an OEWN lemma, Wiktionary sections whose POS OEWN lacks are appended.
 - Inflections: Wiktionary forms + Wiktionary form-of/alt-of entries (2-hop chains,
   e.g. protestors → protestor → protester) + OEWN forms + lemminflect.
@@ -104,7 +108,89 @@ final "i", no initial "i" before s, t/d never "tchi/dji", final l never "u").
 - Words that exist only inside a multi-word headword point at it (`versa` → vice versa).
 - 35 hand-written archaic contractions (`'twere`, `o'er`, `ta'en`…) added when
   Wiktionary lacks them.
-- Single-token Wiktionary phrases kept (`tbh`, `fyi`); proper names with zipf ≥ 2.0.
+- Hand-written entries for words in a reference word list that no open source has
+  (see below).
+
+## Complete coverage (v2.0, 2026-12-14)
+
+### In plain words
+
+v1 kept a Wiktionary word only if `wordfreq` had seen it (zipf > 0), only single
+words, and proper names only if frequent. Rare, technical and literary words
+(`entoptic`), expressions (`seal the deal`), affixes (`anti-`) and most names were
+dropped even though Wiktionary describes them. v2 keeps **everything Wiktionary
+defines**. What is left after that is written by hand for this project, in original
+words, using two reference dictionaries installed on macOS only as a *list of which
+words exist*: the New Oxford American Dictionary (NOAD) and the Oxford American
+Writer's Thesaurus (OAWT). Their text is never read into, copied into, committed
+with or shipped in this dictionary.
+
+```mermaid
+flowchart LR
+    O[OEWN lemma] --> H[headword]
+    K[Wiktionary entry with a sense] --> F{only form-of /<br>alt-of?}
+    F -- yes --> I[inflection of its lemma]
+    F -- no --> H
+    L[NOAD + OAWT headword lists<br>local, never shipped] --> G{already a key?}
+    G -- yes --> C[covered]
+    G -- no --> W[hand-written entry<br>entries/hand_entries.jsonl]
+    W -- unsure meaning --> S[skipped, stays listed as missing]
+    W --> H
+    H --> D[(dictionary)]
+```
+
+### Rules
+
+- `load_kaikki`: keeps every entry whose POS is not in `SKIP_POS`.
+- Form-of / alt-of words with zipf = 0 are indexed as inflections of their lemma, so
+  rare plurals and old spellings (`scotomata`) open the lemma. They lose to any
+  higher-scored candidate for the same key.
+- `scripts/apple_headwords.py` finds each reference dictionary under
+  `/System/Library/AssetsV2/com_apple_MobileAsset_DictionaryServices_*`, decodes
+  `Body.data` (zlib chunks of XML) and writes the `d:title` of each `d:entry` to
+  `$SOLARIUN_WORK/checklists/<name>.txt` (`noad`, `oawt`). Install them in
+  Dictionary.app → Settings.
+- `coverage.py` reports, per checklist, the share of headwords (single and
+  multi-word) that open an entry, folding accents and apostrophes like Kindle, and
+  writes the misses to `checklists/missing_<name>.txt`.
+- Out of scope, measured but not filled: tokens of `wordfreq`, CMUdict and the test
+  books that no source defines (misspellings such as `anwser`, bare surnames,
+  brands, Joyce coinages such as `smiledyawnednodded`): there is nothing true to
+  write for them.
+
+### Decisions
+
+| Decision | Reason | Rejected |
+|---|---|---|
+| Keep every Wiktionary entry, names included | Goal: 100% of the words we can reach (Gustavo, 2026-12-14) | zipf gate (drops every zipf-0 word); name floor; single words only |
+| NOAD/OAWT as local word lists only | Measure completeness against reference dictionaries | Copying NOAD or Merriam-Webster entries: copyrighted, incompatible with CC BY-SA |
+| Fill gaps with original hand-written entries | Keeps the CC BY-SA license valid | Paraphrasing a reference dictionary |
+| No Wikipedia / Wikidata names | Tried on 2026-12-14: +284k encyclopedic entries, +53 MB, content off the dictionary's purpose (Gustavo) | Wikidata names ≥ 25 editions; full and lite editions |
+| Dutch–English and Apple Dictionary not used as checklists | Dutch headwords would pollute the gap list; Apple Dictionary is a product glossary in another format | — |
+
+## Hand-written entries
+
+### In plain words
+
+Words that are in NOAD or OAWT but in no open source (regional loanwords such as
+`drookit`, compounds such as `crowd-surf`, terms such as `food aid`, abbreviations,
+names such as `Aconcagua`) get entries written for this project in original words,
+with Portuguese equivalents and a Portuguese definition written in (no MT, no †).
+The reference dictionary only says *which* words to write. A word whose meaning is
+not known with confidence is skipped and stays listed as missing, rather than guessed.
+
+### Rules
+
+- File: `entries/hand_entries.jsonl`, one JSON object per line, part of the
+  CC BY-SA dictionary:
+  `{"w", "pos", "us", "uk", "tags": [...], "senses": [{"g", "pt": [...], "pt_def", "e"}]}`;
+  `pos` ∈ noun, verb, adj, adv, intj, prep, conj, pron, name, abbr.
+- Loaded after the synthetic contractions; an entry is added only if its
+  apostrophe-free lowercase key is not already a headword (open sources win).
+- No IPA given → neural G2P, as for other rare words.
+- Inflections from lemminflect (hyphenated words included), lowest priority
+  (score 0): they never take a key from a real lemma.
+- Tags are rendered in Portuguese through `TAG_PT` (regions: Índia, África do Sul…).
 
 ## Portuguese for every sense
 
@@ -118,7 +204,7 @@ final "i", no initial "i" before s, t/d never "tchi/dji", final l never "u").
 
 ## Verification
 
-- `scripts/coverage.py`: token/type coverage on 18 Project Gutenberg books (children's
+- `scripts/coverage.py`: folds accents like Kindle lookup; token/type coverage on 18 Project Gutenberg books (children's
   to Ulysses/Shakespeare) + wordfreq top 10k/30k/50k/100k, simulating Kindle
   normalization (case, apostrophes, possessive `'s`).
 - `kindling-cli lookup` + `scripts/mobi_text.py` (PalmDOC decoder) to check which
@@ -144,18 +230,34 @@ kindling-cli build build/solariun.opf -o out/Solariun_Dictionary.mobi
 - [x] merge + XHTML
 - [x] MT of glosses (229k glosses, OPUS-MT, ~88 min CPU; 2.1k degenerate outputs rejected)
 - [x] final MOBI + verification
+- [x] v2.0: complete Wiktionary, hand-written entries, NOAD/OAWT checklists
 
-## Final numbers (2026-12-14)
+## Final numbers (v2.0, 2026-12-14)
 
-| Metric | Value |
+| Metric | v1 | v2.0 |
+|---|---|---|
+| Entries | 196,137 | 947,561 |
+| Indexed inflected/variant forms | 366,045 | 1,150,325 |
+| Hand-written entries loaded / skipped because an open source now has the word | — | 7,548 / 784 (file: 8,332) |
+| NOAD headwords (103,451, multi-word included) covered | 82.55% | 99.79% (216 left: meaning not known with confidence) |
+| OAWT headwords (15,590) covered | 99.13% | 100% |
+| Book token coverage (18 Gutenberg books) | 98.24–99.99% | 98.82–100% |
+| wordfreq top 10k / 30k / 50k / 100k | 99.99 / 99.47 / 98.12 / 91.32% | 99.99 / 99.67 / 98.54 / 93.28% |
+| lookup_check (442 words) | 406 ok / 35 none / 1 wrong | 434 ok / 8 none / 0 wrong |
+| Entries without IPA | 1,159 | 11,788 |
+| MT definitions used / rejected as degenerate | ~320k / 2.1k | 1,015,288 / 11,891 |
+| Build pass (M-series, 10 cores) | — | 331 s, 5.4 GB peak RAM |
+| MOBI | 74 MB, P0 18/18 | 234 MB, P0 18/18 |
+
+v1 coverage figures are recomputed with the v2 `coverage.py` (accent folding,
+multi-word checklists), so both columns use the same metric.
+
+## Changelog
+
+| Date | Change |
 |---|---|
-| Entries | 196,137 |
-| Indexed inflected/variant forms | 366,045 |
-| Entries without IPA | 1,159 (0.6%) |
-| Senses with Portuguese (zipf ≥4 / 3–4 / 2–3 / <2) | 96.0% / 93.4% / 89.4% / 93.8% |
-| Book token coverage (18 Gutenberg books) | 98.2% (Ulysses) – 99.99% |
-| wordfreq top 10k / 30k / 50k | 99.99% / 99.47% / 98.11% |
-| MOBI size | 74 MB, kindling P0 checks 18/18 |
-
-Rejected: machine-translating isolated headwords for the `PT:` line (output was
-garbage, e.g. echelon → "echelononon"); `PT:` shows only human-sourced translations.
+| 2026-12-14 | v1: 196,137 entries, OEWN 2026 + Wiktionary (zipf > 0) |
+| 2026-12-14 | Full coverage: zipf gate removed for common words, zipf-0 form-of forms indexed, NOAD headword checklist in `coverage.py` |
+| 2026-12-14 | Hand-written entries (`entries/hand_entries.jsonl`) for NOAD words absent from every open source; `SOLARIUN_MT_THREADS` |
+| 2026-12-14 | **v2.0**: version shown in the Kindle title, front page and cover (`VERSION` in `make_opf.py`); UID and file name unchanged so v2 replaces v1 |
+| 2026-12-14 | Wikipedia names (Wikidata) tried and dropped (size, off-purpose); every Wiktionary entry kept (names, multi-word, affixes); OAWT checklist (`apple_headwords.py`); `lookup_check.py` unescapes HTML |

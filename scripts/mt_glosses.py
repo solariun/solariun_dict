@@ -20,7 +20,9 @@ TARGET_TOKEN = ">>pob<<"
 BATCH = 48
 BEAM = 1
 MAX_LEN_TOKENS = 160
-THREADS = 2
+THREADS = int(os.environ.get("SOLARIUN_MT_THREADS", os.cpu_count()))
+DEVICE = os.environ.get("SOLARIUN_MT_DEVICE", "cpu")
+COMPUTE_TYPE = os.environ.get("SOLARIUN_MT_COMPUTE", "int8")
 
 done = set()
 if os.path.exists(CACHE):
@@ -35,7 +37,7 @@ print("to translate", len(items), "cached", len(done), flush=True)
 
 sp_src = spm.SentencePieceProcessor(model_file=f"{MODEL}/source.spm")
 sp_tgt = spm.SentencePieceProcessor(model_file=f"{MODEL}/target.spm")
-tr = ctranslate2.Translator(MODEL, device="cpu", compute_type="int8", intra_threads=THREADS)
+tr = ctranslate2.Translator(MODEL, device=DEVICE, compute_type=COMPUTE_TYPE, intra_threads=THREADS)
 
 t0 = time.time()
 n = 0
