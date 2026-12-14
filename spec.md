@@ -124,6 +124,10 @@ final "i", no initial "i" before s, t/d never "tchi/dji", final l never "u").
 - `kindling-cli lookup` + `scripts/mobi_text.py` (PalmDOC decoder) to check which
   entry a tapped word actually opens.
 
+## License
+
+Code (`scripts/`): MIT. Generated dictionary: CC BY-SA 4.0 (required by Wiktionary/OpenWordnet-PT share-alike).
+
 ## Build
 
 ```

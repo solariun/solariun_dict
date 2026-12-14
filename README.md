@@ -177,4 +177,6 @@ decisions are kept in [`spec.md`](spec.md).
 | wordfreq (Robyn Speer) | frequency data (Apache 2.0 / CC BY-SA) |
 | OPUS-MT `opus-mt-tc-big-en-pt` (Helsinki-NLP) | CC BY 4.0 |
 
-The dictionary file is a derivative work and is distributed under **CC BY-SA 4.0**.
+**License:** the code in `scripts/` is [MIT](LICENSE). The dictionary file
+(`dist/Solariun_Dictionary.mobi`) is a derivative of the share-alike sources above and is
+distributed under **CC BY-SA 4.0**.
